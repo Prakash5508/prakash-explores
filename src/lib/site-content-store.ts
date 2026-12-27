@@ -1,34 +1,25 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { defaultSiteContent, isSiteContent, type SiteContent } from "@/lib/site-content";
-
-const dataDirectory = path.join(process.cwd(), "data");
-const contentFile = path.join(dataDirectory, "site-content.json");
-let writeQueue = Promise.resolve();
+import { isSiteContent, type SiteContent } from "@/lib/site-content";
+import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 export async function readSiteContent(): Promise<SiteContent> {
-  let serialized: string;
-  try {
-    serialized = await readFile(contentFile, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return structuredClone(defaultSiteContent);
-    }
-    throw error;
-  }
+  const { data, error } = await getSupabaseAdminClient()
+    .from("site_content")
+    .select("content")
+    .eq("id", "main")
+    .maybeSingle();
 
-  let content: unknown;
-  try {
-    content = JSON.parse(serialized);
-  } catch (error) {
-    throw new Error("The saved site content file contains invalid JSON.", { cause: error });
+  if (error) {
+    throw new Error("Could not read website content from Supabase.", { cause: error });
   }
-
-  if (!isSiteContent(content)) {
-    throw new Error("The saved site content file does not match the supported content format.");
+  if (!data) {
+    throw new Error(
+      "Website content has not been migrated to Supabase. Run the local content migration before serving the site.",
+    );
   }
-  return content;
+  if (!isSiteContent(data.content)) {
+    throw new Error("The saved Supabase content does not match the supported content format.");
+  }
+  return data.content;
 }
 
 export async function saveSiteContent(content: SiteContent) {
@@ -36,12 +27,11 @@ export async function saveSiteContent(content: SiteContent) {
     throw new Error("The submitted site content is invalid.");
   }
 
-  const operation = writeQueue.then(async () => {
-    await mkdir(dataDirectory, { recursive: true });
-    const temporaryFile = path.join(dataDirectory, `site-content.${randomUUID()}.tmp`);
-    await writeFile(temporaryFile, `${JSON.stringify(content, null, 2)}\n`, "utf8");
-    await rename(temporaryFile, contentFile);
-  });
-  writeQueue = operation.catch(() => undefined);
-  await operation;
+  const { error } = await getSupabaseAdminClient()
+    .from("site_content")
+    .upsert({ id: "main", content, updated_at: new Date().toISOString() });
+
+  if (error) {
+    throw new Error("Could not save website content to Supabase.", { cause: error });
+  }
 }

@@ -76,7 +76,7 @@ export async function PUT(request: Request) {
   } catch (error) {
     console.error("Could not save website content:", error);
     return NextResponse.json(
-      { error: "Could not save website content to local storage." },
+      { error: "Could not save website content." },
       { status: 500 },
     );
   }

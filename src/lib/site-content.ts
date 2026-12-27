@@ -150,17 +150,35 @@ function hasStrings(value: unknown, fields: string[]) {
   );
 }
 
-function hasImage(value: unknown) {
-  return (
-    value === null ||
-    (typeof value === "string" &&
-      value.length <= 2048 &&
-      (/^\/images\/[a-zA-Z0-9_-]+\.(?:jpe?g|png|webp)$/.test(value) ||
-        /^\/api\/uploads\/[a-zA-Z0-9-]+\.(?:jpg|png|webp)$/.test(value)))
-  );
+function hasImage(value: unknown, supabaseUrl?: string) {
+  if (value === null) return true;
+  if (typeof value !== "string" || value.length > 2048) return false;
+  if (/^\/images\/[a-zA-Z0-9_-]+\.(?:jpe?g|png|webp)$/.test(value)) return true;
+  if (!supabaseUrl) return false;
+
+  try {
+    const imageUrl = new URL(value);
+    const storageUrl = new URL(supabaseUrl);
+    return (
+      imageUrl.origin === storageUrl.origin &&
+      imageUrl.username === "" &&
+      imageUrl.password === "" &&
+      imageUrl.pathname.startsWith("/storage/v1/object/public/site-images/") &&
+      /^\/storage\/v1\/object\/public\/site-images\/[a-zA-Z0-9_-]+\.(?:jpg|png|webp)$/.test(
+        imageUrl.pathname,
+      ) &&
+      imageUrl.search === "" &&
+      imageUrl.hash === ""
+    );
+  } catch {
+    return false;
+  }
 }
 
-export function isSiteContent(value: unknown): value is SiteContent {
+export function isSiteContent(
+  value: unknown,
+  supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
+): value is SiteContent {
   if (!isRecord(value)) return false;
   const heroFields = [
     "eyebrow", "titleLine1", "titleLine2", "descriptionLine1", "descriptionLine2",
@@ -171,9 +189,9 @@ export function isSiteContent(value: unknown): value is SiteContent {
   ];
   if (
     !hasStrings(value.hero, heroFields) ||
-    !hasImage((value.hero as Record<string, unknown>).image) ||
+    !hasImage((value.hero as Record<string, unknown>).image, supabaseUrl) ||
     !hasStrings(value.about, aboutFields) ||
-    !hasImage((value.about as Record<string, unknown>).image) ||
+    !hasImage((value.about as Record<string, unknown>).image, supabaseUrl) ||
     typeof value.storiesIntro !== "string" ||
     typeof value.pilgrimageIntro !== "string" ||
     typeof value.instagramProfile !== "string" ||
@@ -195,7 +213,7 @@ export function isSiteContent(value: unknown): value is SiteContent {
     items.every(
       (item) =>
         hasStrings(item, fields) &&
-        (!imageField || hasImage((item as Record<string, unknown>).image)),
+        (!imageField || hasImage((item as Record<string, unknown>).image, supabaseUrl)),
     );
   const hasUniqueIds = (items: unknown) =>
     Array.isArray(items) &&

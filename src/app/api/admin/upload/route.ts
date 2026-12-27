@@ -1,35 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import {
+  IMAGE_TYPES,
+  MAX_UPLOAD_BYTES,
+  type SupportedImageType,
+} from "@/lib/image-validation";
+import {
+  getSupabaseAdminClient,
+  SITE_IMAGES_BUCKET,
+} from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-const FILE_SIGNATURES = [
-  {
-    type: "image/jpeg",
-    extension: "jpg",
-    matches: (file: Buffer) => file.length >= 3 && file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff,
-  },
-  {
-    type: "image/png",
-    extension: "png",
-    matches: (file: Buffer) =>
-      file.length >= 8 &&
-      file.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  },
-  {
-    type: "image/webp",
-    extension: "webp",
-    matches: (file: Buffer) =>
-      file.length >= 12 &&
-      file.toString("ascii", 0, 4) === "RIFF" &&
-      file.toString("ascii", 8, 12) === "WEBP",
-  },
-] as const;
+function isSupportedImageType(type: unknown): type is SupportedImageType {
+  return typeof type === "string" && Object.hasOwn(IMAGE_TYPES, type);
+}
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
@@ -42,47 +29,56 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > MAX_UPLOAD_BYTES + 64 * 1024) {
-    return NextResponse.json({ error: "Image must be 8 MB or smaller." }, { status: 413 });
-  }
-
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return NextResponse.json({ error: "Invalid image upload." }, { status: 400 });
-  }
-
-  const image = formData.get("image");
-  if (!(image instanceof File) || image.size === 0) {
-    return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 });
-  }
-  if (image.size > MAX_UPLOAD_BYTES) {
-    return NextResponse.json({ error: "Image must be 8 MB or smaller." }, { status: 413 });
-  }
-
-  const buffer = Buffer.from(await image.arrayBuffer());
-  const signature = FILE_SIGNATURES.find((candidate) => candidate.matches(buffer));
-  if (!signature || image.type !== signature.type) {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return NextResponse.json(
-      { error: "Use a valid JPEG, PNG, or WebP image." },
-      { status: 415 },
+      { error: "Supabase image uploads are not configured on the server yet." },
+      { status: 503 },
     );
   }
 
-  const filename = `${randomUUID()}.${signature.extension}`;
-  const uploadDirectory = path.join(process.cwd(), "data", "uploads");
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 4096) {
+    return NextResponse.json({ error: "Invalid image upload request." }, { status: 413 });
+  }
+
+  let upload: { type?: unknown; size?: unknown } | null;
   try {
-    await mkdir(uploadDirectory, { recursive: true });
-    await writeFile(path.join(uploadDirectory, filename), buffer, { flag: "wx" });
-  } catch (error) {
-    console.error("Could not store uploaded image:", error);
+    upload = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid image upload request." }, { status: 400 });
+  }
+
+  if (
+    typeof upload !== "object" ||
+    upload === null ||
+    !isSupportedImageType(upload.type) ||
+    typeof upload.size !== "number" ||
+    !Number.isInteger(upload.size) ||
+    upload.size <= 0
+  ) {
+    return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 });
+  }
+  if (upload.size > MAX_UPLOAD_BYTES) {
+    return NextResponse.json({ error: "Image must be 8 MB or smaller." }, { status: 413 });
+  }
+
+  try {
+    const path = `${randomUUID()}.${IMAGE_TYPES[upload.type]}`;
+    const { data, error } = await getSupabaseAdminClient()
+      .storage
+      .from(SITE_IMAGES_BUCKET)
+      .createSignedUploadUrl(path, { upsert: false });
+
+    if (error) throw error;
     return NextResponse.json(
-      { error: "Could not save the image to local storage." },
+      { path, token: data.token },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch (error) {
+    console.error("Could not create a signed image upload:", error);
+    return NextResponse.json(
+      { error: "Could not prepare the image upload." },
       { status: 500 },
     );
   }
-
-  return NextResponse.json({ image: `/api/uploads/${filename}` });
 }

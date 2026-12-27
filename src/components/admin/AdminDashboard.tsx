@@ -4,6 +4,7 @@ import { useEffect, useState, type ChangeEvent, type Dispatch, type ReactNode, t
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import {
   ArrowUpRight,
   Camera,
@@ -202,9 +203,9 @@ export default function AdminDashboard() {
           </header>
 
           <section className="mb-6 rounded-2xl border border-emerald-400/15 bg-emerald-950/20 p-5 sm:p-6">
-            <h2 className="font-medium text-[#f5f2e9]">Local storage is enabled</h2>
+            <h2 className="font-medium text-[#f5f2e9]">Persistent storage is enabled</h2>
             <p className="mt-1 text-sm leading-6 text-white/55">
-              Changes are saved to <code className="text-[#d9b98b]">data/site-content.json</code> and uploaded images to <code className="text-[#d9b98b]">data/uploads</code>. Use a persistent Node.js server and back up these files.
+              Content is saved to Supabase Postgres and photos are stored in Supabase Storage. Use Save changes to publish your edits.
             </p>
           </section>
 
@@ -420,7 +421,7 @@ function ContentEditor({
         <div className="space-y-4">
           <TextField label="Instagram profile URL" value={content.instagramProfile} onChange={(value) => setContent((current) => current && ({ ...current, instagramProfile: value }))} />
           <p className="text-xs leading-5 text-white/45">This profile link is used by the Connect button and Films page. Keep it on instagram.com.</p>
-          <p className="rounded-xl border border-white/10 bg-black/10 p-4 text-xs leading-5 text-white/50">Content is stored locally in the project’s data folder. Back up <code>data/site-content.json</code> and the <code>data/uploads</code> directory regularly.</p>
+          <p className="rounded-xl border border-white/10 bg-black/10 p-4 text-xs leading-5 text-white/50">Content is stored in Supabase Postgres and uploaded photos are stored in the site-images Supabase Storage bucket.</p>
         </div>
       )}
     </section>
@@ -479,14 +480,48 @@ function ImageField({
     if (!file) return;
     setError("");
     setIsUploading(true);
-    const formData = new FormData();
-    formData.set("image", file);
     try {
-      const response = await fetch("/api/admin/upload", { method: "POST", body: formData });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not upload the image.");
-      if (typeof result.image !== "string") throw new Error("The server returned an invalid image path.");
-      onChange(result.image);
+      const response = await fetch("/api/admin/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: file.type, size: file.size }),
+      });
+      const result: { path?: unknown; token?: unknown; error?: unknown } = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof result.error === "string" ? result.error : "Could not prepare the image upload.",
+        );
+      }
+      if (typeof result.path !== "string" || typeof result.token !== "string") {
+        throw new Error("The server returned an invalid upload authorization.");
+      }
+
+      const supabase = getSupabaseBrowserClient();
+      const { error: uploadError } = await supabase.storage
+        .from("site-images")
+        .uploadToSignedUrl(result.path, result.token, file, {
+          cacheControl: "31536000",
+          contentType: file.type,
+        });
+      if (uploadError) throw new Error(uploadError.message);
+
+      const completionResponse = await fetch("/api/admin/upload/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: result.path }),
+      });
+      const completion: { image?: unknown; error?: unknown } = await completionResponse.json();
+      if (!completionResponse.ok) {
+        throw new Error(
+          typeof completion.error === "string"
+            ? completion.error
+            : "Could not verify the uploaded image.",
+        );
+      }
+      if (typeof completion.image !== "string") {
+        throw new Error("The server returned an invalid image URL.");
+      }
+      onChange(completion.image);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not upload the image.");
     } finally {
