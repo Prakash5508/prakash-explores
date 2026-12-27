@@ -4,17 +4,22 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, LockKeyhole, Menu, X } from "lucide-react";
+import type { SiteContent } from "@/lib/site-content";
 
 const navLinks = [
   { name: "Home", href: "/" },
-  { name: "My Journey", href: "/journey" },
-  { name: "Destinations", href: "/destinations" },
+  { name: "My Journey", href: "/my-journey" },
+  { name: "Destination", href: "/destinations" },
   { name: "Films", href: "/films" },
   { name: "Pilgrimage", href: "/pilgrimage" },
 ];
 
-export default function Navbar() {
+export default function Navbar({
+  instagramProfile,
+}: {
+  instagramProfile: SiteContent["instagramProfile"];
+}) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -43,7 +48,7 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <nav className="desktop-nav">
+        <nav className="desktop-nav" aria-label="Main navigation">
           {navLinks.map((link) => (
             <Link className="nav-link" href={link.href} key={link.name}>
               <span>{link.name}</span>
@@ -51,12 +56,26 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <Link href="/contact" className="connect-button">
+        <Link
+          href="/admin/login"
+          className="admin-login-button"
+          aria-label="Admin login"
+        >
+          <LockKeyhole size={15} aria-hidden="true" />
+          <span>Login</span>
+        </Link>
+
+        <a
+          href={instagramProfile}
+          target="_blank"
+          rel="noreferrer"
+          className="connect-button"
+        >
           <span>Connect</span>
           <span className="connect-icon">
             <ArrowUpRight size={17} />
           </span>
-        </Link>
+        </a>
 
         <button
           className="mobile-menu-button"
@@ -90,12 +109,21 @@ export default function Navbar() {
               </motion.div>
             ))}
             <Link
-              href="/contact"
+              href="/admin/login"
+              onClick={() => setMenuOpen(false)}
+              className="mobile-admin-link"
+            >
+              Admin login <LockKeyhole size={16} />
+            </Link>
+            <a
+              href={instagramProfile}
+              target="_blank"
+              rel="noreferrer"
               className="mobile-connect"
               onClick={() => setMenuOpen(false)}
             >
               Connect with me <ArrowUpRight size={17} />
-            </Link>
+            </a>
           </motion.nav>
         )}
       </AnimatePresence>

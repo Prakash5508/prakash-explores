@@ -3,43 +3,49 @@
 
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
+import Image from "next/image";
+import type { SiteContent } from "@/lib/site-content";
 
-const photos = [
+const defaultPhotos = [
   {
     id: "photo-01",
-    image: "/images/journal-01.jpg",
+    image: null,
     title: "THE MOUNTAINS",
     category: "LANDSCAPES",
     className: "md:col-span-2 md:row-span-2",
   },
   {
     id: "photo-02",
-    image: "/images/journal-02.jpg",
+    image: null,
     title: "SACRED MOMENTS",
     category: "SPIRITUAL JOURNEYS",
     className: "",
   },
   {
     id: "photo-03",
-    image: "/images/journal-03.jpg",
+    image: null,
     title: "THE OPEN ROAD",
     category: "ROAD TRIPS",
     className: "",
   },
   {
     id: "photo-04",
-    image: "/images/journal-04.jpg",
+    image: null,
     title: "LIFE BY THE GHATS",
     category: "CULTURE",
     className: "md:col-span-2",
   },
 ];
 
-export default function PhotoJournal() {
+export default function PhotoJournal({
+  photos = defaultPhotos,
+}: {
+  photos?: SiteContent["gallery"];
+}) {
   return (
     <section
       id="photo-journal"
-      className="overflow-hidden bg-[#191d1b] px-6 py-24 md:px-12 md:py-28 lg:px-20"
+      className="travel-atmosphere overflow-hidden bg-[#191d1b] px-6 py-24 md:px-12 md:py-28 lg:px-20"
     >
       <div className="mx-auto max-w-[1440px]">
 
@@ -75,12 +81,21 @@ export default function PhotoJournal() {
               transition={{ duration: 0.7, delay: index * 0.12 }}
               className={`group relative cursor-pointer overflow-hidden bg-[#303a36] ${photo.className}`}
             >
-              <img
-                src={photo.image}
-                alt={photo.title}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-1000 ease-out group-hover:scale-110"
-              />
+              {photo.image ? (
+                <Image
+                  src={photo.image}
+                  alt={photo.title}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover transition-transform duration-1000 ease-out group-hover:scale-110"
+                />
+              ) : (
+                <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#35443d] to-[#171d1a]">
+                  <span className="text-[9px] tracking-[0.35em] text-white/40">
+                    PHOTO COMING SOON
+                  </span>
+                </div>
+              )}
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/10 opacity-80 transition-opacity duration-500 group-hover:opacity-100" />
 

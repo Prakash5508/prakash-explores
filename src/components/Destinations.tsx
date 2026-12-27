@@ -3,29 +3,31 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 import { MapPin, ArrowDown, ArrowUp } from "lucide-react";
+import type { SiteContent } from "@/lib/site-content";
 
-const destinations = [
+const defaultDestinations = [
   {
     id: "varanasi-01",
     name: "VARANASI",
     subtitle: "Where spirituality meets the river",
     location: "UTTAR PRADESH, INDIA",
-    image: "/images/varanasi.jpg",
+    image: null,
   },
   {
     id: "vaishno-devi-01",
     name: "VAISHNO DEVI",
     subtitle: "A journey of faith in the mountains",
     location: "JAMMU & KASHMIR, INDIA",
-    image: "/images/vaishno-devi.jpg",
+    image: null,
   },
   {
     id: "puri-01",
     name: "JAGANNATH PURI",
     subtitle: "Tradition, devotion and the sea",
     location: "ODISHA, INDIA",
-    image: "/images/puri.jpg",
+    image: null,
   },
 //   {
 //     id: "rishikesh-01",
@@ -60,7 +62,11 @@ const destinations = [
 
 const INITIAL_VISIBLE = 6;
 
-export default function Destinations() {
+export default function Destinations({
+  destinations = defaultDestinations,
+}: {
+  destinations?: SiteContent["destinations"];
+}) {
   const [showAll, setShowAll] = useState(false);
 
   const visibleDestinations = showAll
@@ -72,7 +78,7 @@ export default function Destinations() {
   return (
     <section
       id="destinations"
-      className="relative overflow-hidden bg-[#202522] px-6 py-24 md:px-12 md:py-28 lg:px-20"
+      className="travel-atmosphere relative overflow-hidden bg-[#202522] px-6 py-24 md:px-12 md:py-28 lg:px-20"
     >
       <div className="mx-auto max-w-[1440px]">
 
@@ -84,7 +90,7 @@ export default function Destinations() {
             </span>
 
             <h2 className="font-heading text-4xl leading-tight text-[#f5f2e9] md:text-6xl">
-              PLACES I'VE
+              PLACES I&apos;VE
               <span className="ml-3 font-display italic text-[#c5a477]">
                 explored.
               </span>
@@ -114,12 +120,21 @@ export default function Destinations() {
                 className="group relative"
               >
                 <div className="relative aspect-[4/5] overflow-hidden bg-[#303a36]">
-                  <img
-                    src={place.image}
-                    alt={place.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-1000 ease-out group-hover:scale-110"
-                  />
+                  {place.image ? (
+                    <Image
+                      src={place.image}
+                      alt={place.name}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-1000 ease-out group-hover:scale-110"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#35443d] to-[#171d1a]">
+                      <span className="text-[9px] tracking-[0.35em] text-white/40">
+                        PHOTO COMING SOON
+                      </span>
+                    </div>
+                  )}
 
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/10 transition-all duration-500 group-hover:from-black/90" />
 

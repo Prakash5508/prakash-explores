@@ -3,12 +3,20 @@
 
 import { motion } from "framer-motion";
 import { ArrowDown } from "lucide-react";
+import type { SiteContent } from "@/lib/site-content";
 
-export default function Hero() {
+export default function Hero({ content }: { content: SiteContent["hero"] }) {
   return (
     <section className="travel-hero">
       {/* Himalayan background image */}
-      <div className="hero-photo" />
+      <div
+        className="hero-photo"
+        style={
+          content.image
+            ? { backgroundImage: `url("${content.image}")` }
+            : { backgroundImage: "none" }
+        }
+      />
 
       {/* Cinematic dark overlay */}
       <div className="hero-overlay" />
@@ -30,7 +38,7 @@ export default function Hero() {
           transition={{ duration: 0.8 }}
         >
           <span />
-          A JOURNEY BEYOND BOUNDARIES
+          {content.eyebrow}
           <span />
         </motion.div>
 
@@ -39,8 +47,8 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           transition={{ delay: 0.2, duration: 1 }}
         >
-          <span>FIND YOUR</span>
-          <span className="wild-word">WILD.</span>
+          <span>{content.titleLine1}</span>
+          <span className="wild-word">{content.titleLine2}</span>
         </motion.h1>
 
         <motion.p
@@ -48,18 +56,18 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.55, duration: 0.8 }}
         >
-          Roads that lead to stories. Mountains that leave a mark.
+          {content.descriptionLine1}
           <br className="desktop-break" />
-          Every journey has a world waiting to be discovered.
+          {content.descriptionLine2}
         </motion.p>
       </div>
 
       {/* Bottom details */}
       <div className="hero-bottom">
-        <span className="hero-location">INDIA & BEYOND</span>
+        <span className="hero-location">{content.location}</span>
 
         <motion.a
-          href="#my-journey"
+          href="#my-story"
           className="scroll-discover"
           animate={{ y: [0, 7, 0] }}
           transition={{
@@ -75,7 +83,7 @@ export default function Hero() {
           </span>
         </motion.a>
 
-        <span className="hero-signature">PRAKASH EXPLORES</span>
+        <span className="hero-signature">{content.signature}</span>
       </div>
     </section>
   );
